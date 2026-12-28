@@ -40,15 +40,19 @@ public class StatePlayer extends AbstractState {
 	private Player player;
 	private final Vector3f startPosition;
 
-	public StatePlayer(CameraNode camNode, Vector3f startPosition) {
+	/** id of the local player, assigned by the network handshake (-1 before in-game) */
+	private final int playerId;
+
+	public StatePlayer(CameraNode camNode, Vector3f startPosition, int playerId) {
 		this.camNode = camNode;
 		this.startPosition = startPosition;
+		this.playerId = playerId;
 	}
 
 	@Override
 	protected void initialize(Application app) {
 		inputManager = app.getInputManager();
-		player = new Player((SimpleApplication) app, -1);
+		player = new Player((SimpleApplication) app, playerId);
 
 		initPlayer();
 		initInput();

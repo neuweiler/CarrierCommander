@@ -19,10 +19,15 @@ import net.carriercommander.network.model.config.Island;
 import net.carriercommander.ui.WindowState;
 import net.carriercommander.ui.controls.StateMainControls;
 import net.carriercommander.ui.controls.widgets.Window;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
 public class StateLoadGame extends WindowState {
+
+	private static final Logger logger = LoggerFactory.getLogger(StateLoadGame.class);
+
 	private int loadPart = 0;
 	private ProgressBar progressBar;
 	private Label statusText;
@@ -39,11 +44,13 @@ public class StateLoadGame extends WindowState {
 	private final Vector3f startPosition;
 	private final List<Island> islands;
 	private final List<List<String>> connections;
+	private final int playerId;
 
-	public StateLoadGame(Vector3f startPosition, List<Island> islands, List<List<String>> connections) {
+	public StateLoadGame(Vector3f startPosition, List<Island> islands, List<List<String>> connections, int playerId) {
 		this.startPosition = startPosition;
 		this.islands = islands;
 		this.connections = connections;
+		this.playerId = playerId;
 	}
 
 	protected void initialize(Application app) {
@@ -66,7 +73,7 @@ public class StateLoadGame extends WindowState {
 		stateLights =new StateLights();
 		stateWater = new StateWater();
 		stateViewFilter = new StateViewFilter();
-		statePlayer = new StatePlayer(camNode, startPosition);
+		statePlayer = new StatePlayer(camNode, startPosition, playerId);
 		stateMainControls = new StateMainControls();
 	}
 
@@ -119,8 +126,12 @@ public class StateLoadGame extends WindowState {
 			case 6:
 				setProgress(1.0f, "finished");
 				getStateManager().attach(stateMainControls);
+				StateSpinningCarrier spinningCarrier = getState(StateSpinningCarrier.class);
+				if (spinningCarrier != null) {
+					getStateManager().detach(spinningCarrier);
+				}
 				getStateManager().detach(this);
-				getStateManager().detach(getState(StateSpinningCarrier.class));
+				logger.info("game scene loaded");
 				break;
 		}
 		loadPart++;

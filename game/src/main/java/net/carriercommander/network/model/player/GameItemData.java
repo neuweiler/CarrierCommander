@@ -53,8 +53,26 @@ public class GameItemData {
 		return updateVector(velocity, this.velocity);
 	}
 
+	public boolean isDestroy() {
+		return destroy;
+	}
+
 	public void setDestroy(boolean destroy) {
 		this.destroy = destroy;
+	}
+
+	/**
+	 * Independent copy of this data, used when handing items to the
+	 * serializer so the outgoing message is not mutated by subsequent
+	 * physics updates on the sending thread.
+	 */
+	public GameItemData copy() {
+		GameItemData copy = new GameItemData(id, type);
+		copy.location.set(location);
+		copy.rotation.set(rotation);
+		copy.velocity.set(velocity);
+		copy.destroy = destroy;
+		return copy;
 	}
 
 	/**

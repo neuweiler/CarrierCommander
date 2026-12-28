@@ -19,8 +19,6 @@ import net.carriercommander.ui.controls.widgets.Window;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.net.ServerSocket;
 
 public class StateNetworkMenu extends WindowState {
 	private static final Logger logger = LoggerFactory.getLogger(StateNetworkMenu.class);
@@ -73,25 +71,12 @@ public class StateNetworkMenu extends WindowState {
 	}
 
 	protected void showError( String title, String error ) {
-		getState(OptionPanelState.class).show(title, error);
-	}
-
-	private int findPort(int port) {
-		try (ServerSocket socket = new ServerSocket(port)) {
-			socket.close();
-			return port;
-		} catch (IOException e) {
-			logger.warn("unable to open port {}, trying to find other free port", port);
+		OptionPanelState optionPanel = getState(OptionPanelState.class);
+		if (optionPanel != null) {
+			optionPanel.show(title, error);
+		} else {
+			logger.error("{}: {}", title, error);
 		}
-
-		try (ServerSocket socket = new ServerSocket(0)) {
-			port = socket.getLocalPort();
-			socket.close();
-			return port;
-		} catch (IOException e) {
-			logger.error("unable to find free port", e);
-		}
-		return 0;
 	}
 
 	private void connect() {
@@ -102,7 +87,7 @@ public class StateNetworkMenu extends WindowState {
 			return;
 		}
 		int port = validatePort("Connect", connectPort.getText());
-		if (port < 0) {
+		if (port < 1 || port > 65535) {
 			return;
 		}
 
@@ -112,6 +97,9 @@ public class StateNetworkMenu extends WindowState {
 
 	private void back() {
 		setEnabled(false);
-		getState(StateMainMenu.class).setEnabled(true);
+		StateMainMenu menu = getState(StateMainMenu.class);
+		if (menu != null) {
+			menu.setEnabled(true);
+		}
 	}
 }

@@ -24,4 +24,9 @@ public class MessageInitPlayer extends AbstractMessage {
 	private final Vector3f startPosition;
 	private final List<Island> islands;
 	private final List<List<String>> connections;
+	/**
+	 * Index of the player's config within the selected GameType's player list,
+	 * used to determine team/start island assignments.
+	 */
+	private final int playerSlot;
 }
