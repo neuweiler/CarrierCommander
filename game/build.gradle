@@ -21,9 +21,9 @@ dependencies {
     implementation "org.jmonkeyengine:jme3-effects:${rootProject.ext.jmonkeyengineVersion}"
     implementation "org.jmonkeyengine:jme3-terrain:${rootProject.ext.jmonkeyengineVersion}"
     implementation "org.jmonkeyengine:jme3-networking:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-plugins:${rootProject.ext.jmonkeyengineVersion}"
 
     runtimeOnly "org.jmonkeyengine:jme3-jogg:${rootProject.ext.jmonkeyengineVersion}"
-    runtimeOnly "org.jmonkeyengine:jme3-plugins:${rootProject.ext.jmonkeyengineVersion}"
 
     // -------------------------------------------------------------------------
     // UI

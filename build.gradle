@@ -21,9 +21,7 @@ ext {
     javaRuntimeBuild = '25.0.5.1+2'
 
     // jMonkeyEngine
-    jmonkeyengineVersion = '3.9.0-stable'
-// DXT1 regression in 3.10.0
-//    jmonkeyengineVersion = '3.10.0-stable'
+    jmonkeyengineVersion = '3.10.0-stable'
 
     // Logging
     slf4jVersion = '2.0.20'

@@ -51,6 +51,7 @@ import net.carriercommander.control.ShipControl;
 import net.carriercommander.ui.AbstractState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.jme3.scene.plugins.fbx.FbxLoader;
 
 /**
  * Walrus
@@ -76,6 +77,7 @@ public class Walrus extends PlayerItem {
 	}
 
 	public static Spatial loadModel(AssetManager assetManager) {
+		assetManager.registerLoader(FbxLoader.class, "fbx");
 		Spatial model = assetManager.loadModel("Models/Walrus/walrus.fbx");
 		model.scale(0.05f);
 		model.move(0,-.6f,0);
