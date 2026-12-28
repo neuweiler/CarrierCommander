@@ -22,3 +22,6 @@ out
 gen
 /bin/
 local.properties
+
+# OpenHands agent memory (kept out of git)
+.openhands/
