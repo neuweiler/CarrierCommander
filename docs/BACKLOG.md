@@ -3,6 +3,16 @@
 Status of the analysis: 2026-12-28, commit `c734db3`. Build verified with JDK 17
 (`./gradlew compileJava` succeeds; no tests exist).
 
+> **Progress update (same day, commits `578c1a6` + `c41481d`):** Epic 1 (NET-1 …
+> NET-7) is implemented — handshake, host-side session/lobby with start-slot
+> assignment, thread-safe replication, creation/destruction replication with
+> ghost TTL, and remote dead reckoning. First test batch landed: JUnit 5 wired
+> into `game/build.gradle` with 16 green tests over `GameItemData`, `PlayerData`,
+> `RemoteItem` and `SessionManager` (ENG-1 partially done). `docs/BACKLOG.md`
+> Part A below is the *original* analysis (pre-fix); Part B carries the status.
+> Next up: **NET-8** (reconnect/late join), remaining ENG-1 tests, then the
+> COMBAT epic.
+
 ## Concept (as implemented today)
 
 - JMonkeyEngine 3.7 / Lemur / Bullet, Gradle multi-module (`game`, `desktop`, `vrdesktop`).
@@ -278,10 +288,13 @@ Suggested execution order top→bottom; each item lists its dependencies.
 
 ### Epic 6 — Engineering hygiene (P0 enabler, do first/in parallel)
 
-- [ ] **ENG-1. Unit tests.** Gradle test setup: `GameItemData` dirty-flag logic,
+- [~] **ENG-1. Unit tests.** Gradle test setup: `GameItemData` dirty-flag logic,
       `PlayerData` update/clear/remove semantics, `MissileControl` PD controller,
       `ResourceContainer` weight limits, config JSON parsing, name/ID mapping.
       (No test infra exists — this also guards NET-4/5/6 refactors.)
+      *(JUnit 5 wired into `game/build.gradle`; 16 tests green covering
+      `GameItemData`, `PlayerData`, `RemoteItem` and `SessionManager`.
+      Remaining: missile PD controller, resource container, config parsing.)*
 - [ ] **ENG-2. Fix build/docs.** README: Gradle (not Maven), document host/join
       flow; drop `jcenter`; `.gitignore` build dirs; enable `-Xlint`.
 - [ ] **ENG-3. Headless server integration test.** Boot `StateNetworkHost` +
@@ -295,10 +308,16 @@ Suggested execution order top→bottom; each item lists its dependencies.
 
 ## Proposed execution order
 
-1. **ENG-1/2** (safety net) → **NET-3** (cheap fixes) → **NET-1** (handshake)
-2. **NET-4/5/6** (protocol + threading + replication) → **NET-7** (interpolation)
-3. **NET-2** (lobby/session) — first true *multi-player* milestone:
-   N humans join a hosted game with proper start positions from `GameType`.
-4. **COMBAT-1/2** (authoritative spawn + damage) → **COMBAT-3/4**
-5. **GAME-1..5** (economy, radar, win conditions) — first *playable* game.
-6. **AI-1/2**, **UX-*** — against CPU, persistence, polish.
+1. ~~**ENG-1/2** (safety net) → **NET-3** (cheap fixes) → **NET-1** (handshake)~~
+   ✅ NET-1/3 done in `578c1a6`; ENG-1/2 still open.
+2. ~~**NET-4/5/6** (protocol + threading + replication) → **NET-7** (interpolation)~~ ✅
+3. ~~**NET-2** (lobby/session) — first true *multi-player* milestone:
+   N humans join a hosted game with proper start positions from `GameType`.~~ ✅
+   — **milestone reached** (host + N clients, start slots, ready gate, scene load,
+   replicated items with destroy/ghost handling).
+4. **ENG-1** (unit tests for the new net classes — first batch done) +
+   **NET-8** (reconnect/late-join snapshot) — hardening the milestone before
+   building gameplay on top.
+5. **COMBAT-1/2** (authoritative spawn + damage) → **COMBAT-3/4**
+6. **GAME-1..5** (economy, radar, win conditions) — first *playable* game.
+7. **AI-1/2**, **UX-*** — against CPU, persistence, polish.
