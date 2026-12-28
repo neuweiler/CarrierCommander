@@ -1,29 +1,110 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
-buildscript {
-    repositories {
-        mavenCentral()
-        mavenLocal()
-    }
-    dependencies {
-        // NOTE: Do not place your application dependencies here; they belong
-        // in the individual module build.gradle files
-    }
 
+plugins {
+    id 'base'
+
+    // Centralized plugin versions
+    id 'de.undercouch.download' version '5.1.0' apply false
+    id 'io.github.0ffz.github-packages' version '1.2.1' apply false
+    id 'io.freefair.lombok' version '9.8.3' apply false
 }
 
-ext.jmonkeyengineVersion = '3.7.0-stable'
+// -----------------------------------------------------------------------------
+// Shared versions
+// -----------------------------------------------------------------------------
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+ext {
+    // Java
+    javaVersion = 25
+    javaToolchainVersion = 25
+
+    // Temurin runtime
+    javaRuntimeBuild = '25.0.5.1+2'
+
+    // jMonkeyEngine
+    jmonkeyengineVersion = '3.9.0-stable'
+// DXT1 regression in 3.10.0
+//    jmonkeyengineVersion = '3.10.0-stable'
+
+    // Logging
+    slf4jVersion = '2.0.20'
+    logbackVersion = '1.6.10'
+
+    // Other dependencies
+    groovyVersion = '5.1.5'
+    jacksonVersion = '2.23.1'
+    guavaVersion = '33.8.0-jre'
+
+    // Lombok
+    lombokVersion = '1.18.48'
+
+    // Testing
+    junitVersion = '6.1.3'
+
+    // Game dependencies
+    lemurVersion = '1.16.0'
+    lemurProtoVersion = '1.13.0'
+    minieVersion = '8.2.0'
+
+    // VR
+    tamarinVersion = '2.6.1'
 }
 
+// -----------------------------------------------------------------------------
+// Java configuration for all Java subprojects
+// -----------------------------------------------------------------------------
 
-task buildAllDistributions {
-    dependsOn ':vrdesktop:buildAllDistributions'
+subprojects {
+    plugins.withId('java') {
+
+        java {
+            sourceCompatibility =
+                JavaVersion.toVersion(rootProject.ext.javaVersion)
+
+            targetCompatibility =
+                JavaVersion.toVersion(rootProject.ext.javaVersion)
+
+            toolchain {
+                languageVersion =
+                    JavaLanguageVersion.of(
+                        rootProject.ext.javaToolchainVersion
+                    )
+            }
+        }
+
+        tasks.withType(JavaCompile).configureEach {
+            options.release = rootProject.ext.javaVersion
+            options.encoding = 'UTF-8'
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Clean root and subproject build directories
+// -----------------------------------------------------------------------------
+
+tasks.named('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+
+    subprojects.each { subproject ->
+        delete subproject.layout.buildDirectory
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Build all distributions
+// -----------------------------------------------------------------------------
+
+tasks.register('buildAllDistributions') {
+    group = 'distribution'
+    description = 'Builds all Carrier Commander distributions.'
+
     dependsOn ':desktop:buildAllDistributions'
+    dependsOn ':vrdesktop:buildAllDistributions'
 
     doLast {
-        println(" #### Check the individual modules build/distributions folders for distributable zips etc #### ")
+        println ''
+        println '#### All Carrier Commander distributions have been built. ####'
+        println 'Check the individual module build/distributions folders.'
     }
 }
 

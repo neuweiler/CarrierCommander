@@ -1,43 +1,97 @@
 plugins {
     id 'java-library'
-    id "io.github.0ffz.github-packages" version "1.2.1" // Plugin for anonymous inclusion of artifacts hosted in github package registry
-    id("io.freefair.lombok") version "8.12"
+    id 'io.github.0ffz.github-packages'
+    id 'io.freefair.lombok'
 }
 
-java {
-    sourceCompatibility = '17'
-    targetCompatibility = '17'
+group = 'net.carriercommander'
+
+lombok {
+    version = rootProject.ext.lombokVersion
 }
 
 dependencies {
-    implementation 'org.jmonkeyengine:jme3-core:' + jmonkeyengineVersion
-    runtimeOnly 'org.jmonkeyengine:jme3-jogg:' + jmonkeyengineVersion
-    runtimeOnly 'org.jmonkeyengine:jme3-plugins:' + jmonkeyengineVersion
 
-    implementation 'org.jmonkeyengine:jme3-effects:' + jmonkeyengineVersion
-    implementation 'org.jmonkeyengine:jme3-terrain:' + jmonkeyengineVersion
-    implementation 'org.jmonkeyengine:jme3-networking:' + jmonkeyengineVersion
-    implementation 'com.simsilica:lemur:1.16.0'
-    implementation 'com.simsilica:lemur-proto:1.13.0'
-    implementation 'com.github.stephengold:Minie:8.2.0'
-	
-	implementation 'org.codehaus.groovy:groovy-jsr223:3.0.22'
-	implementation 'org.slf4j:slf4j-api:2.0.12'
-	implementation 'ch.qos.logback:logback-classic:1.5.6'
-	implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.0'
-	implementation 'org.projectlombok:lombok:1.18.36'
-	implementation 'com.google.guava:guava:33.2.1-jre'
+    // -------------------------------------------------------------------------
+    // jMonkeyEngine
+    // -------------------------------------------------------------------------
 
-    // tests (ENG-1)
-    testImplementation platform('org.junit:junit-bom:5.10.2')
+    api "org.jmonkeyengine:jme3-core:${rootProject.ext.jmonkeyengineVersion}"
+
+    implementation "org.jmonkeyengine:jme3-effects:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-terrain:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-networking:${rootProject.ext.jmonkeyengineVersion}"
+
+    runtimeOnly "org.jmonkeyengine:jme3-jogg:${rootProject.ext.jmonkeyengineVersion}"
+    runtimeOnly "org.jmonkeyengine:jme3-plugins:${rootProject.ext.jmonkeyengineVersion}"
+
+    // -------------------------------------------------------------------------
+    // UI
+    // -------------------------------------------------------------------------
+
+    implementation "com.simsilica:lemur:${rootProject.ext.lemurVersion}"
+    implementation "com.simsilica:lemur-proto:${rootProject.ext.lemurProtoVersion}"
+
+    // -------------------------------------------------------------------------
+    // Physics
+    // -------------------------------------------------------------------------
+
+    implementation "com.github.stephengold:Minie:${rootProject.ext.minieVersion}"
+
+    // -------------------------------------------------------------------------
+    // Scripting
+    // -------------------------------------------------------------------------
+
+    implementation "org.apache.groovy:groovy-jsr223:${rootProject.ext.groovyVersion}"
+
+    // -------------------------------------------------------------------------
+    // Logging
+    // -------------------------------------------------------------------------
+
+    api "org.slf4j:slf4j-api:${rootProject.ext.slf4jVersion}"
+
+    runtimeOnly "ch.qos.logback:logback-classic:${rootProject.ext.logbackVersion}"
+
+    // -------------------------------------------------------------------------
+    // JSON
+    // -------------------------------------------------------------------------
+
+    implementation platform(
+        "com.fasterxml.jackson:jackson-bom:${rootProject.ext.jacksonVersion}"
+    )
+
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+    // -------------------------------------------------------------------------
+    // Utilities
+    // -------------------------------------------------------------------------
+
+    implementation "com.google.guava:guava:${rootProject.ext.guavaVersion}"
+
+    // -------------------------------------------------------------------------
+    // Tests
+    // -------------------------------------------------------------------------
+
+    testImplementation platform(
+        "org.junit:junit-bom:${rootProject.ext.junitVersion}"
+    )
+
     testImplementation 'org.junit.jupiter:junit-jupiter'
+
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-test {
+// -----------------------------------------------------------------------------
+// Test configuration
+// -----------------------------------------------------------------------------
+
+tasks.withType(Test).configureEach {
+
     useJUnitPlatform()
+
     testLogging {
-        events "failed"
-        exceptionFormat "full"
+        events 'failed'
+        exceptionFormat = 'full'
     }
 }
+
