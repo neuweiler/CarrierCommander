@@ -39,11 +39,37 @@ If you click on the controls on the right, the ones on the bottom of
 the screen change to give you the correct context.
 
 ## Development
-This is a maven project. You can build it with maven or import it into Eclipse, IntelliJ,
-etc. Maven will download the necessary jmonkey jars automatically - no need to install anything related
-to jmonkey beforehand. 
+This is a [Gradle](https://gradle.org) multi-module project (`game`, `desktop`, `vrdesktop`).
+Gradle downloads the necessary jars automatically - no need to install anything related
+to jMonkeyEngine beforehand. A Java 25 toolchain is required.
 
-As long as it's under heavy development, no binaries will be published.
+### Building and running
+
+```sh
+# build everything (jme3 assets are downloaded by the build)
+./gradlew build
+
+# unit tests (game module)
+./gradlew :game:test
+
+# run the desktop game
+./gradlew :desktop:run
+
+# create distributable ZIPs for desktop + VR desktop
+./gradlew :desktop:distZip :vrdesktop:distZip
+```
+
+Import the project into IntelliJ or Eclipse via `./gradlew idea` / `./gradlew eclipse`
+and work with the resulting project files.
+
+### Hosting and joining a game
+
+* **Host:** start the game, pick a world (game config) and a game type in the main menu,
+  set the port (default `5432`) and the minimum number of players, then press
+  **Start**. The host also runs a local client.
+* **Join:** on the main menu press **Connect to Host**, enter the host address and port,
+  then press **Connect**. A joining client receives the full world state (islands,
+  connections and all other players) before the game starts.
 
 ### Status
 #### Complete:

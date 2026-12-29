@@ -99,14 +99,23 @@ public class MissileControl extends BaseControl {
 		}
 	}
 
-	private Vector3f calculateDesiredDirection() {
+	/**
+	 * Unit direction from the missile's current position towards the target
+	 * (package private so the guidance PD controller can be unit tested).
+	 */
+	Vector3f calculateDesiredDirection() {
 		getPhysicsRotation().mult(missileOrientation, actualDirection);
 		Vector3f desiredDirection = target.getWorldTranslation().subtract(getPhysicsLocation());
 		MyVector3f.normalizeLocal(desiredDirection);
 		return desiredDirection;
 	}
 
-	private boolean calculateError(Vector3f desiredDirection) {
+	/**
+	 * PD controller error: cross product of actual and desired direction,
+	 * scaled to the error axis. Returns false when the missile already points
+	 * exactly at the target. Package private for unit tests.
+	 */
+	boolean calculateError(Vector3f desiredDirection) {
 		actualDirection.cross(desiredDirection, error);
 		/* Return early if the error angle is 0. Magnify the error if the angle exceeds 90 degrees.*/
 		double cosErrorAngle = MyVector3f.dot(actualDirection, desiredDirection);
@@ -133,7 +142,11 @@ public class MissileControl extends BaseControl {
 		return true;
 	}
 
-	private Vector3f calculateTorqueImpulse() {
+	/**
+	 * PD sum (delta + error gains) scaled by the rotational inertia.
+	 * Package private for unit tests.
+	 */
+	Vector3f calculateTorqueImpulse() {
 		sum.zero();
 		MyVector3f.accumulateScaled(sum, delta, deltaGainFactor); // delta term
 		MyVector3f.accumulateScaled(sum, error, errorGainFactor); // proportional term

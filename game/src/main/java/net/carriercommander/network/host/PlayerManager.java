@@ -33,11 +33,14 @@ package net.carriercommander.network.host;
 
 import com.jme3.network.Server;
 import net.carriercommander.network.messages.MessagePlayerUpdate;
+import net.carriercommander.network.model.player.GameItemData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 /**
  * Relays player item updates from their owner to everybody else and validates
@@ -49,9 +52,23 @@ public class PlayerManager {
 
         private final Server server;
         private final Set<Integer> knownPlayers = ConcurrentHashMap.newKeySet();
+        private BiConsumer<Integer, List<GameItemData>> cache;
 
         public PlayerManager(Server server) {
                 this.server = server;
+        }
+
+        public Set<Integer> getKnownPlayers() {
+                return Set.copyOf(knownPlayers);
+        }
+
+        /**
+         * Register a callback invoked with the relayed item data of a player so
+         * the session manager can keep its host-side cache fresh and hand late
+         * joiners a full world snapshot (NET-8).
+         */
+        public void setUpdateCacheListener(BiConsumer<Integer, List<GameItemData>> listener) {
+                this.cache = listener;
         }
 
         public void addPlayer(int playerId) {
@@ -66,6 +83,8 @@ public class PlayerManager {
          * Validate and relay an update. The host is deliberately a relay, not
          * the authority (yet): it checks that the sender owns the connection
          * it claims to be, then broadcasts to everybody except the sender.
+         * The relayed payload is also cached per player so the host can hand
+         * late joiners a full world snapshot (NET-8).
          */
         public void updatePlayer(int playerId, MessagePlayerUpdate messagePlayerUpdate) {
                 if (playerId != messagePlayerUpdate.getPlayerId()) {
@@ -79,10 +98,9 @@ public class PlayerManager {
                 if (messagePlayerUpdate.getItemData() == null || messagePlayerUpdate.getItemData().isEmpty()) {
                         return;
                 }
+                if (cache != null) {
+                        cache.accept(playerId, messagePlayerUpdate.getItemData());
+                }
                 server.broadcast(connection -> connection.getId() != playerId, messagePlayerUpdate);
-        }
-
-        public Set<Integer> getKnownPlayers() {
-                return Set.copyOf(knownPlayers);
         }
 }

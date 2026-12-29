@@ -35,7 +35,9 @@ import com.jme3.network.HostedConnection;
 import com.jme3.network.Message;
 import com.jme3.network.MessageListener;
 import net.carriercommander.network.messages.MessagePlayerReady;
+import net.carriercommander.network.messages.MessagePlayerState;
 import net.carriercommander.network.messages.MessagePlayerUpdate;
+import net.carriercommander.network.model.player.PlayerState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,6 +65,19 @@ public class PlayerMessageListener implements MessageListener<HostedConnection> 
                         playerManager.updatePlayer(connectionId, messagePlayerUpdate);
                         if (logger.isTraceEnabled()) {
                                 logger.trace("playerData received from {}: {}", messagePlayerUpdate.getPlayerId(), messagePlayerUpdate.getItemData());
+                        }
+                        return;
+                }
+                if (message instanceof MessagePlayerState messagePlayerState) {
+                        // a client reports its own full state (join/reconnect);
+                        // trust the connection id, not the payload: a client must
+                        // never be able to write the state of somebody else
+                        for (PlayerState playerState : messagePlayerState.getPlayerStates()) {
+                                if (playerState.getPlayerId() != connectionId) {
+                                        logger.error("player {} reported the state of player {} - using the connection id",
+                                                connectionId, playerState.getPlayerId());
+                                }
+                                sessionManager.playerUpdate(connectionId, playerState);
                         }
                         return;
                 }

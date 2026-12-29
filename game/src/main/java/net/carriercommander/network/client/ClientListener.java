@@ -41,6 +41,7 @@ import net.carriercommander.network.messages.MessageInitPlayer;
 import net.carriercommander.network.messages.MessagePlayerAdded;
 import net.carriercommander.network.messages.MessagePlayerReady;
 import net.carriercommander.network.messages.MessagePlayerRemoved;
+import net.carriercommander.network.messages.MessagePlayerState;
 import net.carriercommander.network.messages.MessagePlayerUpdate;
 import net.carriercommander.network.model.player.PlayerData;
 import org.slf4j.Logger;
@@ -98,6 +99,12 @@ public class ClientListener implements MessageListener<Client>, ClientStateListe
                 }
                 if (message instanceof MessagePlayerRemoved messagePlayerRemoved) {
                         sceneManager.removePlayer(messagePlayerRemoved.getId());
+                        return;
+                }
+                if (message instanceof MessagePlayerState messagePlayerState) {
+                        // full world snapshot for a client which joined a running game (NET-8)
+                        logger.info("world snapshot received: {} remote player states", messagePlayerState.getPlayerStates().size());
+                        sceneManager.applyPlayerStates(messagePlayerState.getPlayerStates());
                         return;
                 }
                 if (message instanceof MessageInitPlayer messageInitPlayer) {

@@ -11,9 +11,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -125,6 +127,84 @@ class SessionManagerTest {
 	}
 
 	@Test
+	void lateJoinerReceivesSnapshotOfOtherPlayers() {
+		SessionManager sessionManager = new SessionManager(server.proxy(), gameConfig, server.gameType, 1);
+
+		RecordingConnection existing = server.connection(1);
+		sessionManager.playerConnected(existing.proxy());
+		sessionManager.playerReady(1); // starts the game
+
+		net.carriercommander.network.model.player.PlayerState state = new net.carriercommander.network.model.player.PlayerState();
+		state.setPlayerId(1);
+		state.setItems(List.of(itemData("carrier")));
+		sessionManager.playerUpdate(1, state);
+
+		RecordingConnection lateJoiner = server.connection(2);
+		sessionManager.playerConnected(lateJoiner.proxy());
+
+		net.carriercommander.network.messages.MessagePlayerState snapshot = lateJoiner.sentState();
+		assertNotNull(snapshot);
+		assertEquals(1, snapshot.getPlayerStates().size());
+		assertEquals(1, snapshot.getPlayerStates().get(0).getPlayerId());
+		assertEquals(1, snapshot.getPlayerStates().get(0).getItems().size());
+		assertEquals("carrier", snapshot.getPlayerStates().get(0).getItems().get(0).getId());
+	}
+
+	@Test
+	void snapshotSkipsTheJoinerOwnState() {
+		SessionManager sessionManager = new SessionManager(server.proxy(), gameConfig, server.gameType, 2);
+
+		RecordingConnection first = server.connection(1);
+		sessionManager.playerConnected(first.proxy());
+		sessionManager.playerReady(1);
+
+		RecordingConnection second = server.connection(2);
+		sessionManager.playerConnected(second.proxy());
+		sessionManager.playerReady(2); // starts the game with both players connected
+
+		// the running game relays what a player reports to everybody else, but
+		// never back to its owner: player 2's report reaches player 1 only
+		net.carriercommander.network.model.player.PlayerState secondState = new net.carriercommander.network.model.player.PlayerState();
+		secondState.setPlayerId(2);
+		sessionManager.playerUpdate(2, secondState);
+
+		// the snapshot handed to a client when it connected is the first message,
+		// every relay of the running game follows
+		net.carriercommander.network.messages.MessagePlayerState relay = first.sentState(1);
+		assertEquals(List.of(2), playerIds(relay.getPlayerStates()));
+		// player 1 has not reported anything yet, so its relay carries only itself
+		net.carriercommander.network.model.player.PlayerState firstState = new net.carriercommander.network.model.player.PlayerState();
+		firstState.setPlayerId(1);
+		sessionManager.playerUpdate(1, firstState);
+		net.carriercommander.network.messages.MessagePlayerState relayBack = second.sentState(1);
+		assertEquals(List.of(1), playerIds(relayBack.getPlayerStates()));
+
+		// a late joiner is handed the state of everybody but itself
+		RecordingConnection lateJoiner = server.connection(3);
+		sessionManager.sendPlayerStates(lateJoiner.id());
+		net.carriercommander.network.messages.MessagePlayerState snapshot = lateJoiner.sentState();
+		assertEquals(List.of(1, 2), playerIds(snapshot.getPlayerStates()));
+	}
+
+	private static List<Integer> playerIds(List<net.carriercommander.network.model.player.PlayerState> states) {
+		return states.stream()
+				.map(net.carriercommander.network.model.player.PlayerState::getPlayerId)
+				.toList();
+	}
+
+	private static net.carriercommander.network.model.player.GameItemData itemData(String id) {
+		try {
+			// the (String, ItemType) constructor is package private; the test lives in another package
+			var constructor = net.carriercommander.network.model.player.GameItemData.class
+					.getDeclaredConstructor(String.class, net.carriercommander.network.model.player.ItemType.class);
+			constructor.setAccessible(true);
+			return constructor.newInstance(id, net.carriercommander.network.model.player.ItemType.carrier);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@Test
 	void initMessageCarriesIslandsAndConnections() {
 		SessionManager sessionManager = new SessionManager(server.proxy(), gameConfig, server.gameType, 1);
 
@@ -161,6 +241,18 @@ class SessionManagerTest {
 								}
 								return null;
 							}
+							if (method.getName().equals("getConnection")) {
+								return connections.containsKey((Integer) args[0])
+										? connection((Integer) args[0]).proxy()
+										: null;
+							}
+							if (method.getName().equals("getConnections")) {
+								// the session iterates the live connections when it
+								// snapshots the world (NET-8)
+								return connections.values().stream()
+										.map(RecordingConnection::proxy)
+										.collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+							}
 							if (method.getReturnType() == boolean.class) {
 								return false;
 							}
@@ -171,8 +263,10 @@ class SessionManagerTest {
 		}
 
 		RecordingConnection connection(int id) {
-			return new RecordingConnection(id, this);
+			return connections.computeIfAbsent(id, key -> new RecordingConnection(key, this));
 		}
+
+		private final Map<Integer, RecordingConnection> connections = new java.util.concurrent.ConcurrentHashMap<>();
 	}
 
 	/**
@@ -234,6 +328,10 @@ class SessionManagerTest {
 			return slot;
 		}
 
+		int id() {
+			return id;
+		}
+
 		com.jme3.math.Vector3f startPosition() {
 			return startPosition;
 		}
@@ -244,6 +342,18 @@ class SessionManagerTest {
 					.map(m -> (net.carriercommander.network.messages.MessageInitPlayer) m)
 					.findFirst()
 					.orElseThrow();
+		}
+
+		net.carriercommander.network.messages.MessagePlayerState sentState() {
+			return sentState(0);
+		}
+
+		net.carriercommander.network.messages.MessagePlayerState sentState(int index) {
+			return sent.stream()
+					.filter(m -> m instanceof net.carriercommander.network.messages.MessagePlayerState)
+					.map(m -> (net.carriercommander.network.messages.MessagePlayerState) m)
+					.toList()
+					.get(index);
 		}
 	}
 }

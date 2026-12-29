@@ -36,7 +36,7 @@ public class GameItemData {
 		type = ItemType.unknown;
 	}
 
-	GameItemData(String id, ItemType type) {
+	public GameItemData(String id, ItemType type) {
 		this.id = id;
 		this.type = type;
 	}

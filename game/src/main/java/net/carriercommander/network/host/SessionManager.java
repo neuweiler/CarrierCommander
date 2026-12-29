@@ -34,13 +34,17 @@ package net.carriercommander.network.host;
 import com.jme3.math.Vector3f;
 import com.jme3.network.HostedConnection;
 import com.jme3.network.Server;
+import net.carriercommander.network.Utils;
 import net.carriercommander.network.messages.MessageGameStart;
 import net.carriercommander.network.messages.MessageInitPlayer;
 import net.carriercommander.network.messages.MessagePlayerAdded;
 import net.carriercommander.network.messages.MessagePlayerRemoved;
+import net.carriercommander.network.messages.MessagePlayerState;
 import net.carriercommander.network.model.config.GameConfig;
 import net.carriercommander.network.model.config.GameType;
 import net.carriercommander.network.model.config.PlayerConfig;
+import net.carriercommander.network.model.player.GameItemData;
+import net.carriercommander.network.model.player.PlayerState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +52,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Authoritative game session on the host: tracks connected players, assigns
@@ -76,6 +82,12 @@ public class SessionManager {
         private final Map<Integer, Integer> slots = new ConcurrentHashMap<>();
         private volatile boolean started = false;
 
+        /**
+         * Latest replicated state per player id, maintained by the host so
+         * late joiners get a full world snapshot (NET-8).
+         */
+        private final Map<Integer, PlayerState> playerStates = new ConcurrentHashMap<>();
+
         public SessionManager(Server server, GameConfig gameConfig, GameType gameType, int minimumPlayers) {
                 this.server = server;
                 this.gameConfig = gameConfig;
@@ -90,11 +102,15 @@ public class SessionManager {
                 logger.info("session: player {} connected ({} players in session)", id, players.size());
                 connection.send(new MessagePlayerAdded(id));
                 connection.send(buildInitMessage(id, connection));
+                // if the game is already running, hand the newcomer a world snapshot
+                // of every other player so it sees the whole world instead of an empty ocean (NET-8)
+                sendPlayerStates(id);
         }
 
         /** Called when a connection is lost. */
         public void playerDisconnected(int id) {
                 players.remove(id);
+                playerStates.remove(id);
                 slots.values().removeIf(playerId -> playerId == id);
                 logger.info("session: player {} disconnected", id);
                 server.broadcast(new MessagePlayerRemoved(id));
@@ -114,7 +130,96 @@ public class SessionManager {
                         started = true;
                         logger.info("session: {} of {} players ready - starting game", ready, players.size());
                         server.broadcast(new MessageGameStart(gameType == null ? null : gameType.getName()));
+                        // everybody is in the game now: hand each of them the state of all
+                        // the others, so a late joiner sees the world instead of an empty ocean
+                        snapshotEveryPlayer();
                 }
+        }
+
+        /**
+         * Hand every connected player the state of all the others. Called once the
+         * game starts, so a client that connected before the game was running also
+         * learns about the players whose state arrived in the meantime.
+         */
+        private void snapshotEveryPlayer() {
+                for (HostedConnection connection : server.getConnections()) {
+                        sendPlayerStates(connection.getId());
+                }
+        }
+
+        /**
+         * Record the latest replicated state of a player (host side cache of
+         * what its owner sent us) and push it to everybody else, so the world
+         * stays in sync while the game is running.
+         */
+        public void playerUpdate(int playerId, PlayerState playerState) {
+                if (playerState == null) {
+                        return;
+                }
+                PlayerState normalized = Utils.serializableState(playerState);
+                PlayerState state = playerStates.computeIfAbsent(playerId, id -> {
+                        PlayerState fresh = new PlayerState();
+                        fresh.setPlayerId(id);
+                        return fresh;
+                });
+                synchronized (state) {
+                        state.setItems(normalized.getItems());
+                        state.setResources(normalized.getResources());
+                }
+                if (started) {
+                        // the world is running: everybody else needs to see the new state too
+                        for (HostedConnection connection : server.getConnections()) {
+                                if (connection.getId() != playerId) {
+                                        connection.send(new MessagePlayerState(false, Utils.serializableStates(List.of(state))));
+                                }
+                        }
+                }
+        }
+
+        /**
+         * Record the latest item data a player relayed. Only the items are touched:
+         * the resources of the same player may have been reported separately and
+         * must survive, otherwise the snapshot would ship an empty stockpile.
+         * Returns the merged state so the caller can relay it without looking it up
+         * again.
+         */
+        public PlayerState playerUpdate(int playerId, List<GameItemData> itemData) {
+                if (itemData == null) {
+                        return playerStates.get(playerId);
+                }
+                PlayerState state = playerStates.computeIfAbsent(playerId, id -> {
+                        PlayerState fresh = new PlayerState();
+                        fresh.setPlayerId(id);
+                        return fresh;
+                });
+                synchronized (state) {
+                        state.setItems(Utils.serializable(itemData));
+                }
+                return state;
+        }
+
+        /** Latest cached state of a player, if the host has seen any update yet. */
+        public Optional<PlayerState> getPlayerState(int playerId) {
+                return Optional.ofNullable(playerStates.get(playerId));
+        }
+
+        /**
+         * Send a client the full state of every other player. Called once the
+         * game is already running and a new connection arrives.
+         */
+        public void sendPlayerStates(int playerId) {
+                if (!started) {
+                        return;
+                }
+                HostedConnection connection = server.getConnection(playerId);
+                if (connection == null) {
+                        return;
+                }
+                List<PlayerState> states = playerStates.entrySet().stream()
+                                .filter(entry -> entry.getKey() != playerId)
+                                .map(entry -> Utils.serializableState(entry.getValue()))
+                                .collect(Collectors.toCollection(ArrayList::new));
+                connection.send(new MessagePlayerState(true, states));
         }
 
         public boolean isStarted() {
@@ -157,7 +262,9 @@ public class SessionManager {
                 }
                 slots.put(slot, id);
 
-                return new MessageInitPlayer(startPosition, gameConfig.getIslands(), gameConfig.getConnections(), slot);
+                return new MessageInitPlayer(startPosition,
+                        Utils.serializable(gameConfig.getIslands()),
+                        Utils.serializableConnections(gameConfig.getConnections()), slot);
         }
 
         /** Snapshot of a connected player for lobby/status display. */
