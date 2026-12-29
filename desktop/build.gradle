@@ -1,176 +1,409 @@
-plugins {
-    id 'application'
-    id "de.undercouch.download" version "5.1.0"
-    id "io.github.0ffz.github-packages" version "1.2.1" // Plugin for anonymous inclusion of artifacts hosted in github package registry
+// =============================================================================
+// PLUGINS
+// =============================================================================
+
+apply plugin: 'application'
+apply plugin: 'de.undercouch.download'
+apply plugin: 'io.github.0ffz.github-packages'
+
+// =============================================================================
+// DEFAULT CONFIGURATION
+// =============================================================================
+
+// The VR project can override these values before applying this script.
+
+if (!project.ext.has('distributionMainClass')) {
+    ext.distributionMainClass =
+        'net.carriercommander.desktopmodule.DesktopLauncher'
 }
 
-group 'net.carriercommander'
-version '1.0.0'
-mainClassName = 'net.carriercommander.desktopmodule.DesktopLauncher'
-String dependenciesString = ""
-
-java {
-    sourceCompatibility = '17'
-    targetCompatibility = '17'
+if (!project.ext.has('distributionApplicationName')) {
+    ext.distributionApplicationName = 'CarrierCommander'
 }
+
+if (!project.ext.has('distributionLauncher')) {
+    ext.distributionLauncher = 'DesktopLauncher'
+}
+
+if (!project.ext.has('distributionIsVr')) {
+    ext.distributionIsVr = false
+}
+
+group = 'net.carriercommander'
+version = '1.0.0'
+
+def buildDirectory = layout.buildDirectory
+
+// =============================================================================
+// APPLICATION CONFIGURATION
+// =============================================================================
 
 application {
-    if (System.getProperty("os.name").toLowerCase().contains("mac")) {
-        applicationDefaultJvmArgs = ['-XstartOnFirstThread'] // this is when using a Mac as a development machine which requires the AppKit main UI thread to be used for GUI applications
+    mainClass = project.ext.distributionMainClass
+    applicationName = project.ext.distributionApplicationName
+
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        applicationDefaultJvmArgs = ['-XstartOnFirstThread']
     }
 }
+
+// =============================================================================
+// DEPENDENCIES
+// =============================================================================
 
 dependencies {
-    implementation project(path: ':game')
-    implementation 'org.jmonkeyengine:jme3-core:' + jmonkeyengineVersion
-    implementation "org.jmonkeyengine:jme3-effects:" + jmonkeyengineVersion
-    implementation "org.jmonkeyengine:jme3-lwjgl3:" + jmonkeyengineVersion
-    implementation "org.jmonkeyengine:jme3-desktop:" + jmonkeyengineVersion
-    implementation 'org.slf4j:slf4j-api:2.0.12'
-    implementation 'ch.qos.logback:logback-classic:1.5.6'
-}
-distZip {
-    //having a degenerate folder within the dist zip complicates generating the other zips
-    eachFile { file ->
-        String path = file.relativePath
-        file.setPath(path.substring(path.indexOf("/") + 1, path.length()))
-    }
-    includeEmptyDirs(false)
+
+    implementation project(':game')
+
+    implementation "org.jmonkeyengine:jme3-core:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-effects:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-lwjgl3:${rootProject.ext.jmonkeyengineVersion}"
+    implementation "org.jmonkeyengine:jme3-desktop:${rootProject.ext.jmonkeyengineVersion}"
 }
 
-//See https://api.adoptium.net/v3/assets/feature_releases/11/ga?image_type=jre for jre urls
-def windowsJreUrl = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.6%2B10/OpenJDK17U-jre_x64_windows_hotspot_17.0.6_10.zip"
-def linuxJreUrl = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.6%2B10/OpenJDK17U-jre_x64_linux_hotspot_17.0.6_10.tar.gz"
-def macJreUrl = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.6%2B10/OpenJDK17U-jre_x64_mac_hotspot_17.0.6_10.tar.gz"
-
-
-task downloadWindowsJre(type: Download) {
-    src windowsJreUrl
-    dest new File(buildDir, '/jres/windowsJre.zip')
-    overwrite false
-}
-
-task downloadAndUnzipWindowsJre(dependsOn: downloadWindowsJre, type: Copy) {
-    from zipTree(downloadWindowsJre.dest)
-    into "${buildDir}/jres/windowsJre/"
-    includeEmptyDirs(false)
-    filesMatching("**") {
-        it.path = it.path.replaceAll("^[a-zA-Z0-9.+-]*[/\\\\]", "jre/") //rename the top level to something standard so the rest of the script will be easier
+tasks.named('jar') {
+    manifest {
+        attributes(
+            'Main-Class': application.mainClass.get()
+        )
     }
 }
 
-task buildWindowsDistribution(dependsOn: [distZip, downloadAndUnzipWindowsJre], type: Copy)
-{
-    group 'distribution'
-    from files("${projectDir}/scripts/desktopDeployment/CarrierCommander.bat"), zipTree(distZip.archiveFile), "${buildDir}/jres/windowsJre"
-    into new File(buildDir, 'distributions/CarrierCommander-windows')
-    includeEmptyDirs false
-    exclude 'bin/**' //we are adding our own run scripts, exclude the ones coming from distZip
-}
+// =============================================================================
+// APPLICATION DISTRIBUTION
+// =============================================================================
 
-task zipWindowsDistribution( dependsOn:buildWindowsDistribution, type: Zip) {
-    group 'distribution'
-    archiveFileName = "CarrierCommander-windows.zip"
-    destinationDirectory = file("$buildDir/distributions")
-    from "$buildDir/distributions/CarrierCommander-windows"
-}
+tasks.named('distZip') {
 
+    // Remove the top-level application folder from the distribution ZIP.
 
-task downloadLinuxJre(type: Download) {
-    src linuxJreUrl
-    dest new File(buildDir, '/jres/linuxJre.tar.gz')
-    overwrite false
-}
+    eachFile { details ->
 
-task downloadAndUnzipLinuxJre(dependsOn: downloadLinuxJre, type: Copy) {
-    from tarTree(downloadLinuxJre.dest)
-    into "${buildDir}/jres/linuxJre/"
-    includeEmptyDirs(false)
-    filesMatching("**") {
-        it.path = it.path.replaceAll("^[a-zA-Z0-9.+-]*[/\\\\]", "jre/") //rename the top level to something standard so the rest of the script will be easier
+        String path = details.path
+        int separator = path.indexOf('/')
+
+        if (separator >= 0) {
+            details.path = path.substring(separator + 1)
+        }
     }
+
+    includeEmptyDirs = false
 }
 
-task buildLinuxDistribution(dependsOn: [distZip, downloadAndUnzipLinuxJre], type: Copy)
-{
-    group 'distribution'
-    from files("${projectDir}/scripts/desktopDeployment/CarrierCommander.sh"){
-        fileMode 0755
+// =============================================================================
+// TEMURIN JRE CONFIGURATION
+// =============================================================================
+
+def javaBuild = rootProject.ext.javaRuntimeBuild
+
+def javaBuildAsset = javaBuild.replace('+', '_')
+def javaBuildUrl = javaBuild.replace('+', '%2B')
+
+def temurinBase =
+    "https://github.com/adoptium/temurin27-binaries/releases/download/" +
+    "jdk-${javaBuildUrl}/"
+
+def jreAssets = [
+
+    windows: [
+        url: temurinBase +
+            "OpenJDK27U-jre_x64_windows_hotspot_${javaBuildAsset}.zip",
+        archive: 'zip'
+    ],
+
+    linux: [
+        url: temurinBase +
+            "OpenJDK27U-jre_x64_linux_hotspot_${javaBuildAsset}.tar.gz",
+        archive: 'tar'
+    ],
+
+    macIntel: [
+        url: temurinBase +
+            "OpenJDK27U-jre_x64_mac_hotspot_${javaBuildAsset}.tar.gz",
+        archive: 'tar'
+    ],
+
+    macArm: [
+        url: temurinBase +
+            "OpenJDK27U-jre_aarch64_mac_hotspot_${javaBuildAsset}.tar.gz",
+        archive: 'tar'
+    ]
+]
+
+// =============================================================================
+// REUSABLE JRE DOWNLOAD AND EXTRACTION TASKS
+// =============================================================================
+
+def registerJre = { String platform, Map config ->
+
+    def downloadTask = tasks.create(
+        "download${platform}Jre",
+        plugins.getPlugin('de.undercouch.download')
+            .class
+            .classLoader
+            .loadClass('de.undercouch.gradle.tasks.download.Download')
+    ) {
+        src config.url
+
+        dest buildDirectory.file(
+            "jres/downloads/${platform}.archive"
+        ).get().asFile
+
+        overwrite false
     }
-    from zipTree(distZip.archiveFile)
-    from "${buildDir}/jres/linuxJre"
-    into new File(buildDir, 'distributions/CarrierCommander-linux')
-    includeEmptyDirs false
-    exclude 'bin/**' //we are adding our own run scripts, exclude the ones coming from distZip
+
+    def extractTask = tasks.register(
+        "extract${platform}Jre",
+        Copy
+    ) {
+
+        group = 'distribution'
+
+        description = "Extracts the Temurin JRE for ${platform}."
+
+        dependsOn downloadTask
+
+        from {
+
+            def archive = downloadTask.get().dest
+
+            config.archive == 'zip'
+                ? zipTree(archive)
+                : tarTree(archive)
+        }
+
+        into buildDirectory.dir("jres/${platform}")
+
+        includeEmptyDirs = false
+
+        // Normalize the extracted top-level directory to jre/.
+
+        filesMatching('**') {
+
+            it.path = it.path.replaceFirst(
+                '^[^/\\\\]+[/\\\\]',
+                'jre/'
+            )
+        }
+    }
+
+    return [
+        download: downloadTask,
+        extract: extractTask
+    ]
 }
 
-task zipLinuxDistribution( dependsOn:buildLinuxDistribution, type: Zip) {
-    group 'distribution'
-    archiveFileName = "CarrierCommander-linux.tar.gz"
-    destinationDirectory = file("$buildDir/distributions")
-    from ("$buildDir/distributions/CarrierCommander-linux"){
-      include('**.sh')
-      include('**/java')
-      fileMode 0755
-    }
-    from ("$buildDir/distributions/CarrierCommander-linux"){
-        exclude('**.sh')
-        exclude('**/java')
-    }
+// Register all four JRE configurations.
+
+def runtimes = [:]
+
+jreAssets.each { platform, config ->
+
+    runtimes[platform] = registerJre(platform, config)
 }
 
+// =============================================================================
+// REUSABLE PLATFORM DISTRIBUTION TASKS
+// =============================================================================
 
-task downloadMacJre(type: Download) {
-    src macJreUrl
-    dest new File(buildDir, '/jres/macJre.tar.gz')
-    overwrite false
+def registerDistribution = {
+
+    String platform,
+    String displayName,
+    String launcher,
+    def runtime,
+    String archiveName,
+    boolean launcherIsShell ->
+
+    def distributionDirectory =
+        buildDirectory.dir("distributions/${displayName}")
+
+    // -------------------------------------------------------------------------
+    // Assemble distribution directory
+    // -------------------------------------------------------------------------
+
+    def buildTask = tasks.register(
+        "build${platform}Distribution",
+        Copy
+    ) {
+
+        group = 'distribution'
+
+        description = "Builds the ${displayName} distribution."
+
+        dependsOn tasks.named('distZip')
+        dependsOn runtime.extract
+
+        // Application launcher.
+
+        if (launcherIsShell) {
+
+            from(
+                "${projectDir}/scripts/desktopDeployment/${launcher}"
+            ) {
+                filePermissions {
+                    unix('rwxr-xr-x')
+                }
+            }
+
+        } else {
+
+            from "${projectDir}/scripts/desktopDeployment/${launcher}"
+        }
+
+        // Application files.
+
+        from {
+
+            zipTree(
+                tasks.named('distZip')
+                    .get()
+                    .archiveFile
+                    .get()
+                    .asFile
+            )
+        }
+
+        // Bundled JRE.
+
+        from buildDirectory.dir("jres/${platform}")
+
+        into distributionDirectory
+
+        includeEmptyDirs = false
+
+        // We provide our own launcher scripts.
+
+        exclude 'bin/**'
+    }
+
+    // -------------------------------------------------------------------------
+    // Create ZIP archive
+    // -------------------------------------------------------------------------
+
+    def zipTask = tasks.register(
+        "zip${platform}Distribution",
+        Zip
+    ) {
+
+        group = 'distribution'
+
+        description = "Creates the ${archiveName} archive."
+
+        dependsOn buildTask
+
+        archiveFileName = archiveName
+
+        destinationDirectory =
+            buildDirectory.dir('distributions')
+
+        if (launcherIsShell) {
+
+            // Executable launchers and Java binary.
+
+            from(distributionDirectory) {
+
+                include '**.sh'
+                include '**.command'
+                include '**/java'
+
+                filePermissions {
+                    unix('rwxr-xr-x')
+                }
+            }
+
+            // Remaining application files.
+
+            from(distributionDirectory) {
+
+                exclude '**.sh'
+                exclude '**.command'
+                exclude '**/java'
+            }
+
+        } else {
+
+            from distributionDirectory
+        }
+
+        includeEmptyDirs = false
+    }
+
+    return zipTask
 }
 
-task downloadAndUnzipMacJre(dependsOn: downloadMacJre, type: Copy) {
-    from tarTree(downloadMacJre.dest)
-    into "${buildDir}/jres/macJre/"
-    includeEmptyDirs(false)
-    filesMatching("**") {
-        it.path = it.path.replaceAll("^[a-zA-Z0-9.+-]*[/\\\\]", "jre/") //rename the top level to something standard so the rest of the script will be easier
-    }
-}
+// =============================================================================
+// WINDOWS X64
+// =============================================================================
 
-task buildMacDistribution(dependsOn: [distZip, downloadAndUnzipMacJre], type: Copy)
-{
-    group 'distribution'
-    from files("${projectDir}/scripts/desktopDeployment/CarrierCommander.command"){
-        fileMode 0755
-    }
-    from zipTree(distZip.archiveFile) 
-    from "${buildDir}/jres/macJre"
-    into new File(buildDir, 'distributions/CarrierCommander-mac')
-    includeEmptyDirs false
-    exclude 'bin/**' //we are adding our own run scripts, exclude the ones coming from distZip
-}
+def windowsDistribution = registerDistribution(
+    'Windows',
+    'CarrierCommander-windows',
+    'CarrierCommander.bat',
+    runtimes.windows,
+    'CarrierCommander-windows-x64.zip',
+    false
+)
 
-task zipMacDistribution( dependsOn:buildMacDistribution, type: Zip) {
-    group 'distribution'
-    archiveFileName = "CarrierCommander-mac.tar.gz"
-    destinationDirectory = file("$buildDir/distributions")
-    from ("$buildDir/distributions/CarrierCommander-mac"){
-      include('**.command')
-      include('**/java')
-      fileMode 0755
-    }
-    from ("$buildDir/distributions/CarrierCommander-mac"){
-        exclude('**.command')
-        exclude('**/java')
-    }
-}
+// =============================================================================
+// LINUX X64
+// =============================================================================
 
-task buildAllDistributions{
-    group 'distribution'
-    dependsOn 'zipWindowsDistribution'
-    dependsOn 'zipLinuxDistribution'
-    dependsOn 'zipMacDistribution'
+def linuxDistribution = registerDistribution(
+    'Linux',
+    'CarrierCommander-linux',
+    'CarrierCommander.sh',
+    runtimes.linux,
+    'CarrierCommander-linux-x64.zip',
+    true
+)
+
+// =============================================================================
+// MACOS INTEL X64
+// =============================================================================
+
+def macIntelDistribution = registerDistribution(
+    'MacIntel',
+    'CarrierCommander-mac-intel',
+    'CarrierCommander.command',
+    runtimes.macIntel,
+    'CarrierCommander-macos-intel.zip',
+    true
+)
+
+// =============================================================================
+// MACOS APPLE SILICON ARM64
+// =============================================================================
+
+def macArmDistribution = registerDistribution(
+    'MacArm',
+    'CarrierCommander-mac-arm64',
+    'CarrierCommander.command',
+    runtimes.macArm,
+    'CarrierCommander-macos-arm64.zip',
+    true
+)
+
+// =============================================================================
+// BUILD ALL DISTRIBUTIONS
+// =============================================================================
+
+tasks.register('buildAllDistributions') {
+
+    group = 'distribution'
+
+    description = 'Builds all four application distributions.'
+
+    dependsOn windowsDistribution
+    dependsOn linuxDistribution
+    dependsOn macIntelDistribution
+    dependsOn macArmDistribution
 
     doLast {
-        println("Distributions created in build/distributions folder")
+
+        println ''
+        println "All ${project.ext.distributionApplicationName} distributions created:"
+        println "  ${buildDirectory.get().asFile}/distributions"
     }
 }
 

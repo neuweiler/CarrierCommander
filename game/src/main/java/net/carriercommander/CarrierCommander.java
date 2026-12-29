@@ -35,6 +35,7 @@ import com.jme3.app.SimpleApplication;
 import com.jme3.app.state.AppState;
 import com.jme3.bullet.BulletAppState;
 import com.simsilica.lemur.GuiGlobals;
+import com.simsilica.lemur.OptionPanelState;
 import com.simsilica.lemur.style.BaseStyles;
 import net.carriercommander.network.Utils;
 import net.carriercommander.ui.menu.StateMainMenu;
@@ -64,6 +65,7 @@ public class CarrierCommander extends SimpleApplication {
 	@Override
 	public void simpleInitApp() {
 		Utils.initSerializers();
+		Utils.registerCollectionClasses();
 		setDisplayFps(Constants.DEBUG);
 		setDisplayStatView(Constants.DEBUG);
 		createUI();
@@ -94,7 +96,7 @@ public class CarrierCommander extends SimpleApplication {
 
 	private void attachStates() {
 		getStateManager().attach(new StateSpinningCarrier());
-//		getStateManager().attach(new OptionPanelState());
+		getStateManager().attach(new OptionPanelState());
 		getStateManager().attach(new StateNetworkMenu());
 	}
 }

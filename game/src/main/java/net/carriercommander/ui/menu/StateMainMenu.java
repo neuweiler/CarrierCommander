@@ -11,6 +11,7 @@ import com.simsilica.lemur.FillMode;
 import com.simsilica.lemur.GuiGlobals;
 import com.simsilica.lemur.Label;
 import com.simsilica.lemur.ListBox;
+import com.simsilica.lemur.OptionPanelState;
 import com.simsilica.lemur.TextField;
 import com.simsilica.lemur.component.SpringGridLayout;
 import com.simsilica.lemur.style.ElementId;
@@ -121,15 +122,53 @@ public class StateMainMenu extends WindowState {
 	}
 
 	protected void start() {
-		logger.info("human players: {}, ai players: {}, teams. {}, port: {}, min players: {}",
+		int portNumber = parsePort();
+		int minPlayers = parseInt(minimumPlayers.getText(), 0);
+		logger.info("human players: {}, ai players: {}, teams: {}, port: {}, min players: {}",
 				humanPlayers.getText(), aiPlayers.getText(), teams.getText(),
-				port.getText(), minimumPlayers.getText());
+				portNumber, minPlayers);
 
-		startGame((GameConfig) listGameConfigs.getSelectedItem(), (GameType) listGameTypes.getSelectedItem());
+		GameConfig gameConfig = (GameConfig) listGameConfigs.getSelectedItem();
+		GameType gameType = (GameType) listGameTypes.getSelectedItem();
+		if (gameConfig == null || gameType == null) {
+			showError("Start Error", "Please select a world and a game type.");
+			return;
+		}
+		startGame(gameConfig, gameType, portNumber, Math.max(minPlayers, 1));
+	}
+
+	private int parsePort() {
+		int portNumber = parseInt(port.getText(), Constants.DEFAULT_PORT);
+		if (portNumber < 1 || portNumber > 65535) {
+			logger.warn("port {} out of range, using default {}", portNumber, Constants.DEFAULT_PORT);
+			portNumber = Constants.DEFAULT_PORT;
+		}
+		return portNumber;
+	}
+
+	private int parseInt(String value, int defaultValue) {
+		try {
+			return Integer.parseInt(value.trim());
+		} catch (Exception e) {
+			logger.warn("invalid number '{}' - using default {}", value, defaultValue);
+			return defaultValue;
+		}
+	}
+
+	private void showError(String title, String error) {
+		OptionPanelState optionPanel = getState(OptionPanelState.class);
+		if (optionPanel != null) {
+			optionPanel.show(title, error);
+		} else {
+			logger.error("{}: {}", title, error);
+		}
 	}
 
 	protected void connect() {
-		getStateManager().getState(StateNetworkMenu.class).setEnabled(true);
+		StateNetworkMenu menu = getStateManager().getState(StateNetworkMenu.class);
+		if (menu != null) {
+			menu.setEnabled(true);
+		}
 		setEnabled(false);
 	}
 
@@ -138,11 +177,9 @@ public class StateMainMenu extends WindowState {
 //		setEnabled(false);
 	}
 
-	public void startGame(GameConfig gameConfig, GameType gameType) {
-		int portNumber = Integer.parseInt(port.getText());
-		getStateManager().attach(new StateNetworkHost(gameConfig, gameType, portNumber));
+	public void startGame(GameConfig gameConfig, GameType gameType, int portNumber, int minimumPlayers) {
+		getStateManager().attach(new StateNetworkHost(gameConfig, gameType, portNumber, minimumPlayers));
 		getStateManager().attach(new StateNetworkClient("localhost", portNumber));
-//		getStateManager().attach(new StateLoadGame(new Vector3f(300, 0, 1700)));
 		setEnabled(false);
 	}
 
