@@ -41,11 +41,15 @@ import net.carriercommander.objects.Missile;
 import net.carriercommander.objects.Projectile;
 import net.carriercommander.objects.SupplyDrone;
 import net.carriercommander.objects.Walrus;
+import net.carriercommander.objects.resources.ResourceContainer;
+import net.carriercommander.objects.resources.ResourceItem;
+import net.carriercommander.objects.resources.ResourceManager;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Object holding all the necessary data required to transfer the state of a
@@ -160,7 +164,80 @@ public class PlayerData {
                 }
         }
 
-        private ItemType getItemType(GameItem item) {
+	/**
+	 * Full snapshot of everything this player replicates: id, stockpile and
+	 * all live items. Used for the NET-8 world snapshots handed to late
+	 * joiners.
+	 */
+	public PlayerState snapshot(int playerId) {
+		PlayerState state = new PlayerState();
+		state.setPlayerId(playerId);
+		state.setResources(collectResources());
+		state.setItems(getAllItems());
+		return state;
+	}
+
+	/**
+	 * Adopt the items of a snapshot as the local view of one remote player:
+	 * items missing locally are created as fresh copies, entries flagged
+	 * destroy are dropped again.
+	 */
+	public void applySnapshot(List<GameItemData> items) {
+		for (GameItemData data : items) {
+			if (data.isDestroy()) {
+				itemDatas.remove(data.getId());
+				continue;
+			}
+			GameItemData existing = itemDatas.get(data.getId());
+			if (existing == null) {
+				itemDatas.put(data.getId(), data.copy());
+			} else {
+				synchronized (existing) {
+					existing.setLocation(data.getLocation());
+					existing.setRotation(data.getRotation());
+					existing.setVelocity(data.getVelocity());
+				}
+			}
+		}
+	}
+
+	/**
+	 * Replace the stockpile of the local player from a snapshot. Containers
+	 * whose resource class is unknown on this side are skipped.
+	 */
+	public void applyResources(List<ResourceContainerData> resources) {
+		ResourceManager manager = new ResourceManager();
+		for (ResourceContainerData data : resources) {
+			ResourceItem item = data.instantiate();
+			if (item == null) {
+				continue;
+			}
+			manager.addContainer(new ResourceContainer(item, data.getAmount(), data.getWeightLimit()));
+		}
+		this.resourceManager = manager;
+	}
+
+	private List<ResourceContainerData> collectResources() {
+		if (resourceManager == null) {
+			return new ArrayList<>();
+		}
+		return resourceManager.getContainers().stream()
+				.map(container -> new ResourceContainerData(container.getItem(), container.getAmount(), container.getWeightLimit()))
+				.collect(Collectors.toCollection(ArrayList::new));
+	}
+
+	/** Stockpile of the local player, replicated with the snapshot. */
+	public ResourceManager getResourceManager() {
+		return resourceManager;
+	}
+
+	public void setResourceManager(ResourceManager resourceManager) {
+		this.resourceManager = resourceManager;
+	}
+
+	private ResourceManager resourceManager;
+
+	private ItemType getItemType(GameItem item) {
                 if (item instanceof Carrier) {
                         return ItemType.carrier;
                 }

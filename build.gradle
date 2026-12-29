@@ -105,4 +105,3 @@ tasks.register('buildAllDistributions') {
         println 'Check the individual module build/distributions folders.'
     }
 }
-

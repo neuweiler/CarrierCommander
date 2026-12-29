@@ -25,6 +25,10 @@ public class ResourceContainer {
 		return amount;
 	}
 
+	public int getWeightLimit() {
+		return weightLimit;
+	}
+
 	public boolean add(int number) {
 		amount += number;
 		if (amount < 0) {

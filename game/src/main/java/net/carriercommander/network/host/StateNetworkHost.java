@@ -87,6 +87,8 @@ public class StateNetworkHost extends WindowState implements ConnectionListener 
 
                         sessionManager = new SessionManager(server, gameConfig, gameType, minimumPlayers);
                         playerManager = new PlayerManager(server);
+                        // keep the session cache fresh so late joiners get full snapshots
+                        playerManager.setUpdateCacheListener(sessionManager::playerUpdate);
                         messageListener = new PlayerMessageListener(playerManager, sessionManager);
                         server.addMessageListener(messageListener);
                         server.start();
@@ -123,6 +125,7 @@ public class StateNetworkHost extends WindowState implements ConnectionListener 
         public void connectionAdded(Server server, HostedConnection connection) {
                 logger.info("client {} connected to host", connection.getId());
                 playerManager.addPlayer(connection.getId());
+                // playerConnected also hands a running game's world snapshot to the newcomer
                 sessionManager.playerConnected(connection);
         }
 

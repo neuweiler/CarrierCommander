@@ -65,6 +65,7 @@ public class CarrierCommander extends SimpleApplication {
 	@Override
 	public void simpleInitApp() {
 		Utils.initSerializers();
+		Utils.registerCollectionClasses();
 		setDisplayFps(Constants.DEBUG);
 		setDisplayStatView(Constants.DEBUG);
 		createUI();

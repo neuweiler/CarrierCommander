@@ -11,12 +11,12 @@ public class ResourceManager {
 	private static final Logger logger = LoggerFactory.getLogger(ResourceManager.class);
 	private final List<ResourceContainer> containers = new ArrayList<>();
 
-	public int getAmount(Class<ResourceItem> resourceClass) {
+	public int getAmount(Class<? extends ResourceItem> resourceClass) {
 		Optional<ResourceContainer> resourceOptional = findContainer(resourceClass);
 		return resourceOptional.isPresent() ? resourceOptional.get().getAmount() : 0;
 	}
 
-	public boolean add(Class<ResourceItem> resourceClass, int amount) {
+	public boolean add(Class<? extends ResourceItem> resourceClass, int amount) {
 		Optional<ResourceContainer> resourceOptional = findContainer(resourceClass);
 		if (resourceOptional.isPresent()) {
 			return resourceOptional.get().add(amount);
@@ -32,7 +32,7 @@ public class ResourceManager {
 		}
 	}
 
-	private Optional<ResourceContainer> findContainer(Class<ResourceItem> resourceClass) {
+	private Optional<ResourceContainer> findContainer(Class<? extends ResourceItem> resourceClass) {
 		return containers.stream()
 				.filter(resourceContainer -> resourceContainer.getItem().getClass().equals(resourceClass)).findFirst();
 	}

@@ -10,8 +10,13 @@ Status of the analysis: 2026-12-28, commit `c734db3`. Build verified with JDK 17
 > into `game/build.gradle` with 16 green tests over `GameItemData`, `PlayerData`,
 > `RemoteItem` and `SessionManager` (ENG-1 partially done). `docs/BACKLOG.md`
 > Part A below is the *original* analysis (pre-fix); Part B carries the status.
-> Next up: **NET-8** (reconnect/late join), remaining ENG-1 tests, then the
-> COMBAT epic.
+>
+> **Update 2 (`c3e8ee2`):** **NET-8** landed — the host caches every player state
+> and pushes a full `MessagePlayerState` snapshot to late joiners and at game
+> start; `Utils` serialization was hardened. Test suite grew to **42 green tests**
+> (incl. a real host↔client integration test), Minie natives are unpacked for the
+> test JVM, and the gradle wrapper is on 9.9.4. Next up: remaining ENG-1 tests,
+> then the COMBAT epic.
 
 ## Concept (as implemented today)
 
@@ -221,10 +226,14 @@ Suggested execution order top→bottom; each item lists its dependencies.
       bodies between updates (dead reckoning with velocity, snap threshold) to
       remove teleporting. *(Remote items are kinematic and dead-reckoned with
       their last velocity every frame.)*
-- [ ] **NET-8. Reconnect & late-join policy.** Decide and implement what
+- [x] **NET-8. Reconnect & late-join policy.** Decide and implement what
       happens on transport drop (currently: back to network menu) and whether
       mid-game joiners receive a full state snapshot (currently only items).
-      Foundation for host migration and flaky-LAN players.
+      Foundation for host migration and flaky-LAN players. *(Host keeps a
+      `playerStates` cache and pushes a `MessagePlayerState` snapshot to every
+      joiner at connect and on each game start; `playerUpdate` is relayed to all
+      but the owner. Transport-drop handling still returns to the network menu —
+      reconnect remains open.)*
 
 ### Epic 2 — Damage & combat model (P0/P1)
 

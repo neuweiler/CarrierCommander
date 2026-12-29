@@ -43,6 +43,7 @@ import net.carriercommander.network.NetworkConstants;
 import net.carriercommander.network.model.config.Island;
 import net.carriercommander.network.model.player.GameItemData;
 import net.carriercommander.network.model.player.ItemType;
+import net.carriercommander.network.model.player.PlayerState;
 import net.carriercommander.objects.Carrier;
 import net.carriercommander.objects.GameItem;
 import net.carriercommander.objects.Manta;
@@ -172,6 +173,35 @@ public class SceneManager {
                 List<GameItemData> snapshot = List.copyOf(data);
                 app.enqueue(() -> {
                         snapshot.forEach(gameItemData -> updateItem(finalPlayer, gameItemData));
+                        return null;
+                });
+        }
+
+        /**
+         * Apply a full world snapshot from the host (NET-8): every other
+         * player's items are created or repositioned so a client which joins
+         * a running game sees the whole world at once.
+         */
+        public void applyPlayerStates(List<PlayerState> playerStates) {
+                if (playerStates == null) {
+                        return;
+                }
+                app.enqueue(() -> {
+                        for (PlayerState playerState : playerStates) {
+                                int playerId = playerState.getPlayerId();
+                                if (playerId == myPlayerId) {
+                                        continue;
+                                }
+                                Player player = players.get(playerId);
+                                if (player == null) {
+                                        player = addPlayer(playerId);
+                                }
+                                if (player == null) {
+                                        continue;
+                                }
+                                Player finalPlayer = player;
+                                playerState.getItems().forEach(gameItemData -> updateItem(finalPlayer, gameItemData));
+                        }
                         return null;
                 });
         }
